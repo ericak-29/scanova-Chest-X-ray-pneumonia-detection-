@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+model/
+chest_xray/
+data/
+static/plots/
+*.h5
+*.npz
+*.zip
+.DS_Store

@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Scanova — AI Chest X-Ray Analysis</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;600;700;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:          #f5f0e8;
+      --surface:     #ffffff;
+      --card-bg:     #ffffff;
+      --border:      #e8e2d9;
+      --teal:        #4a8c7f;
+      --teal-light:  #e8f2f0;
+      --teal-mid:    #6aab9e;
+      --salmon:      #e07460;
+      --salmon-light:#fdf0ed;
+      --salmon-dark: #c85a47;
+      --text:        #1a2420;
+      --subtext:     #6b7b76;
+      --muted:       #a8b5b0;
+      --green:       #5a9e7a;
+      --green-light: #eaf4ef;
+      --radius:      16px;
+      --radius-sm:   10px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      min-height: 100vh;
+      font-size: 14px;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 32px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky; top: 0; z-index: 100;
+    }
+
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+      font-family: 'Fraunces', serif;
+      font-size: 1.4rem; font-weight: 900;
+      color: var(--text);
+    }
+
+    .logo-icon {
+      width: 34px; height: 34px;
+      background: var(--salmon);
+      border-radius: 9px;
+      display: grid; place-items: center;
+      font-size: 16px;
+    }
+
+    .logo span { color: var(--salmon); }
+
+    .header-right { display: flex; align-items: center; gap: 12px; }
+
+    .model-badge {
+      font-size: .72rem; font-weight: 600; letter-spacing: .04em;
+      padding: 5px 12px; border-radius: 999px;
+      border: 1.5px solid;
+    }
+    .model-badge.ready    { border-color: var(--green);  color: var(--green); background: var(--green-light); }
+    .model-badge.notready { border-color: var(--salmon); color: var(--salmon); background: var(--salmon-light); }
+
+    .disclaimer-chip {
+      font-size: .68rem; color: var(--muted);
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 999px; padding: 4px 10px;
+    }
+
+    /* ── LAYOUT ── */
+    .layout {
+      display: grid;
+      grid-template-columns: 300px 1fr 280px;
+      gap: 20px;
+      padding: 24px 28px;
+      max-width: 1400px;
+      margin: 0 auto;
+      min-height: calc(100vh - 60px);
+    }
+    @media(max-width: 1100px) {
+      .layout { grid-template-columns: 1fr 1fr; }
+      .col-right { grid-column: 1 / -1; }
+    }
+    @media(max-width: 720px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      padding: 22px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.04);
+    }
+
+    .card + .card { margin-top: 16px; }
+
+    .card-title {
+      font-weight: 700; font-size: .82rem;
+      color: var(--text);
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .card-title .icon {
+      color: var(--salmon);
+      font-size: 1rem;
+    }
+
+    /* ── INPUT FIELDS ── */
+    label { font-size: .78rem; font-weight: 600; color: var(--subtext); display: block; margin-bottom: 6px; }
+
+    input[type=text], input[type=number], select {
+      width: 100%;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-family: inherit; font-size: .83rem;
+      color: var(--text);
+      outline: none; transition: border-color .15s;
+    }
+    input[type=text]:focus, input[type=number]:focus, select:focus {
+      border-color: var(--teal);
+    }
+    input::placeholder { color: var(--muted); }
+
+    .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .field { margin-bottom: 14px; }
+
+    .patient-note {
+      font-size: .75rem; color: var(--muted); line-height: 1.5;
+      background: var(--bg); border-radius: var(--radius-sm);
+      padding: 10px 14px; margin-top: 12px;
+    }
+
+    /* ── UPLOAD ZONE ── */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius-sm);
+      padding: 24px 16px;
+      text-align: center; cursor: pointer;
+      transition: border-color .2s, background .2s;
+      margin-bottom: 14px;
+    }
+    .upload-zone:hover, .upload-zone.drag {
+      border-color: var(--salmon); background: var(--salmon-light);
+    }
+    .upload-zone input { display: none; }
+    .upload-icon { font-size: 1.6rem; margin-bottom: 8px; color: var(--salmon); }
+    .upload-text { font-size: .78rem; color: var(--subtext); }
+    .upload-text strong { color: var(--salmon); }
+
+    .upload-preview {
+      width: 100%; border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      display: none; margin-bottom: 14px;
+    }
+
+    .btn-analyse {
+      width: 100%;
+      background: var(--salmon);
+      color: #fff;
+      font-family: 'Fraunces', serif;
+      font-weight: 700; font-size: .9rem;
+      border: none; border-radius: var(--radius-sm);
+      padding: 12px; cursor: pointer;
+      transition: background .15s, transform .1s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-analyse:hover { background: var(--salmon-dark); transform: translateY(-1px); }
+    .btn-analyse:disabled { background: var(--muted); cursor: not-allowed; transform: none; }
+
+    /* ── RESULT HERO CARD ── */
+    .result-hero {
+      border-radius: var(--radius);
+      padding: 28px 28px 24px;
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .result-hero.normal   { background: var(--teal); }
+    .result-hero.pneumonia { background: var(--salmon); }
+    .result-hero.idle { background: var(--border); }
+
+    .result-icon-wrap {
+      width: 44px; height: 44px;
+      background: rgba(255,255,255,.2);
+      border-radius: 12px;
+      display: grid; place-items: center;
+      font-size: 1.3rem; margin-bottom: 14px;
+    }
+
+    .result-label {
+      font-family: 'Fraunces', serif;
+      font-size: 1.9rem; font-weight: 900;
+      color: #fff; line-height: 1.1;
+      margin-bottom: 4px;
+    }
+    .result-sub { font-size: .78rem; color: rgba(255,255,255,.75); }
+
+    .result-metrics {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 12px; margin-top: 18px;
+    }
+    .metric-box {
+      background: rgba(255,255,255,.18);
+      border-radius: 12px; padding: 14px 16px;
+    }
+    .metric-lbl { font-size: .7rem; color: rgba(255,255,255,.7); margin-bottom: 4px; }
+    .metric-val {
+      font-family: 'Fraunces', serif;
+      font-size: 1.6rem; font-weight: 700;
+      color: #fff;
+    }
+    .metric-val sup { font-size: .9rem; }
+
+    .reset-btn {
+      position: absolute; top: 18px; right: 18px;
+      background: rgba(255,255,255,.2); border: none;
+      width: 34px; height: 34px; border-radius: 999px;
+      cursor: pointer; color: #fff; font-size: 1rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .15s;
+    }
+    .reset-btn:hover { background: rgba(255,255,255,.35); }
+
+    /* ── XRAY VIEW CARD ── */
+    .xray-card-title {
+      font-weight: 700; font-size: .82rem;
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 14px; color: var(--text);
+    }
+
+    .pulse-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--teal); display: inline-block;
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: .4; transform: scale(.6); }
+    }
+
+    .xray-img-wrap {
+      background: #111; border-radius: var(--radius-sm);
+      overflow: hidden; position: relative; min-height: 240px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .xray-img { width: 100%; display: block; }
+    .xray-placeholder {
+      font-size: .8rem; color: #666; text-align: center; padding: 40px;
+    }
+
+    /* ── FINDINGS ── */
+    .finding-row {
+      display: flex; flex-direction: column; gap: 2px;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .finding-row:last-child { border: none; }
+
+    .finding-top {
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .finding-name {
+      font-size: .8rem; display: flex; align-items: center; gap: 7px; color: var(--text);
+    }
+    .finding-icon { font-size: .9rem; }
+
+    .finding-pct {
+      font-size: .8rem; font-weight: 700;
+    }
+    .finding-pct.high { color: var(--salmon); }
+    .finding-pct.low  { color: var(--subtext); }
+
+    .finding-bar-bg {
+      height: 5px; border-radius: 999px;
+      background: var(--bg); overflow: hidden; margin-top: 5px;
+    }
+    .finding-bar-fill {
+      height: 100%; border-radius: 999px;
+      transition: width .8s cubic-bezier(.22,1,.36,1);
+    }
+    .finding-bar-fill.high { background: var(--salmon); }
+    .finding-bar-fill.low  { background: var(--teal-mid); }
+
+    /* ── LOBE SECTION ── */
+    .lobe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+    .lobe-col h4 {
+      font-family: 'Fraunces', serif;
+      font-size: .88rem; font-weight: 700;
+      margin-bottom: 14px; text-align: center;
+    }
+
+    .lobe-row {
+      display: flex; flex-direction: column; gap: 3px; margin-bottom: 14px;
+    }
+    .lobe-top {
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .lobe-name { font-size: .77rem; color: var(--subtext); }
+    .lobe-pct  { font-size: .77rem; font-weight: 700; }
+    .lobe-pct.danger { color: var(--salmon); }
+    .lobe-pct.safe   { color: var(--teal); }
+
+    .lobe-bar-bg {
+      height: 7px; border-radius: 999px;
+      background: var(--bg); overflow: hidden;
+    }
+    .lobe-bar-fill {
+      height: 100%; border-radius: 999px;
+      transition: width .9s cubic-bezier(.22,1,.36,1);
+    }
+    .lobe-bar-fill.danger { background: var(--salmon); }
+    .lobe-bar-fill.safe   { background: var(--teal-mid); }
+
+    /* ── CLINICAL RECS ── */
+    .recs-card {
+      background: var(--teal);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+    .recs-card .card-title { color: #fff; }
+    .recs-card .card-title .icon { color: rgba(255,255,255,.7); }
+
+    .recs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .rec-chip {
+      background: rgba(255,255,255,.12);
+      border-radius: 12px; padding: 14px 16px;
+      display: flex; align-items: flex-start; gap: 10px;
+    }
+    .rec-num {
+      min-width: 26px; height: 26px;
+      background: rgba(255,255,255,.2);
+      border-radius: 999px; font-size: .72rem; font-weight: 700;
+      color: #fff; display: grid; place-items: center;
+    }
+    .rec-text { font-size: .78rem; color: rgba(255,255,255,.9); line-height: 1.45; }
+
+    /* ── LOADER ── */
+    .loader-wrap { display: none; text-align: center; padding: 60px 20px; }
+    .spinner {
+      width: 36px; height: 36px; border-radius: 50%;
+      border: 3px solid var(--border);
+      border-top-color: var(--salmon);
+      animation: spin .75s linear infinite;
+      margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader-wrap p { font-size: .8rem; color: var(--subtext); }
+
+    /* ── ERROR ── */
+    .error-box {
+      display: none;
+      background: var(--salmon-light); border: 1.5px solid var(--salmon);
+      border-radius: var(--radius-sm); padding: 12px 16px;
+      font-size: .8rem; color: var(--salmon-dark); margin-top: 12px;
+    }
+
+    /* ── PLOTS ── */
+    .plots-section { margin-top: 20px; }
+    .plots-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .plot-img { width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+
+    /* ── IDLE STATE ── */
+    #idle-msg { text-align: center; padding: 50px 20px; }
+    #idle-msg .idle-icon { font-size: 3rem; margin-bottom: 16px; opacity: .3; }
+    #idle-msg p { font-size: .83rem; color: var(--subtext); }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+  </style>
+</head>
+<body>
+
+<!-- ══ HEADER ══════════════════════════════════ -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🫁</div>
+    Sca<span>nova</span>
+  </div>
+  <div class="header-right">
+    <span class="disclaimer-chip">For educational use only — not for clinical diagnosis</span>
+    {% if model_ready %}
+      <span class="model-badge ready">● Model Ready</span>
+    {% else %}
+      <span class="model-badge notready">● Model Not Trained</span>
+    {% endif %}
+  </div>
+</header>
+
+<!-- ══ LAYOUT ══════════════════════════════════ -->
+<div class="layout">
+
+  <!-- ── LEFT COL ── -->
+  <div class="col-left">
+
+    <!-- Patient Info -->
+    <div class="card">
+      <div class="card-title"><span class="icon">👤</span> Patient Information</div>
+      <div class="field">
+        <label>Full Name</label>
+        <input type="text" id="ptName" placeholder="Enter patient name"/>
+      </div>
+      <div class="input-row">
+        <div>
+          <label>Age</label>
+          <input type="number" id="ptAge" placeholder="Age" min="1" max="120"/>
+        </div>
+        <div>
+          <label>Gender</label>
+          <select id="ptGender">
+            <option value="">Select</option>
+            <option>Male</option>
+            <option>Female</option>
+            <option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="patient-note">Patient information is optional but helps provide more accurate diagnostic context.</div>
+    </div>
+
+    <!-- Upload -->
+    <div class="card">
+      <div class="card-title"><span class="icon">⬆</span> X-Ray Upload</div>
+      <img id="uploadPreview" class="upload-preview" src="" alt="Preview"/>
+      <div class="upload-zone" id="dropZone">
+        <input type="file" id="fileInput" accept="image/*"/>
+        <div class="upload-icon">🩻</div>
+        <div class="upload-text">
+          <strong>Click to upload</strong> or drag & drop<br>
+          PNG · JPG · JPEG
+        </div>
+      </div>
+      <button class="btn-analyse" id="analyzeBtn" disabled>
+        ⚡ Analyse X-Ray
+      </button>
+      <div class="error-box" id="errorBox"></div>
+
+      {% if not model_ready %}
+      <div style="margin-top:12px; padding:12px; background:var(--salmon-light); border-radius:var(--radius-sm); font-size:.75rem; color:var(--salmon-dark);">
+        ⚠ Model not trained yet. Run <code>python train.py</code> first.
+      </div>
+      {% endif %}
+    </div>
+
+    {% if plots.curve or plots.cm %}
+    <!-- Training Plots -->
+    <div class="card plots-section">
+      <div class="card-title"><span class="icon">📈</span> Training Analytics</div>
+      <div class="plots-grid">
+        {% if plots.curve %}
+        <div>
+          <div style="font-size:.72rem;color:var(--subtext);margin-bottom:6px;">Accuracy & Loss Curves</div>
+          <img class="plot-img" src="/static/plots/training_curves.png"/>
+        </div>
+        {% endif %}
+        {% if plots.cm %}
+        <div>
+          <div style="font-size:.72rem;color:var(--subtext);margin-bottom:6px;">Confusion Matrix</div>
+          <img class="plot-img" src="/static/plots/confusion_matrix.png"/>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div><!-- /col-left -->
+
+  <!-- ── CENTRE COL ── -->
+  <div class="col-centre">
+
+    <!-- Result Hero -->
+    <div id="resultHero" class="result-hero idle">
+      <div id="idleMsg" style="color:#aaa; text-align:center; padding:20px 0;">
+        <div style="font-size:2rem; margin-bottom:10px; opacity:.4;">🫁</div>
+        <div style="font-size:.83rem;">Upload a chest X-ray to begin analysis</div>
+      </div>
+      <div id="heroContent" style="display:none;">
+        <button class="reset-btn" id="resetBtn" title="Reset">↺</button>
+        <div class="result-icon-wrap" id="heroIcon"></div>
+        <div class="result-label" id="heroLabel"></div>
+        <div class="result-sub" id="heroSub">Analysis Complete</div>
+        <div class="result-metrics">
+          <div class="metric-box">
+            <div class="metric-lbl">Confidence Level</div>
+            <div class="metric-val" id="heroConf">—<sup>%</sup></div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-lbl">Severity Level</div>
+            <div class="metric-val" id="heroSev" style="font-size:1.3rem;">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- X-Ray View -->
+    <div class="card">
+      <div class="xray-card-title">
+        <span class="pulse-dot"></span>
+        Chest X-Ray Analysis
+      </div>
+      <div class="xray-img-wrap" id="xrayWrap">
+        <div class="xray-placeholder">No scan loaded</div>
+      </div>
+    </div>
+
+    <!-- Loader -->
+    <div class="loader-wrap" id="loader">
+      <div class="spinner"></div>
+      <p>Analysing scan with Scanova AI…</p>
+    </div>
+
+    <!-- Affected Lung Regions -->
+    <div class="card" id="lobeCard" style="display:none;">
+      <div class="card-title"><span class="icon">🫁</span> Affected Lung Regions</div>
+      <div class="lobe-grid">
+        <div class="lobe-col">
+          <h4>Left Lung</h4>
+          <div id="lobeLeftUpper" class="lobe-row"></div>
+          <div id="lobeLeftMiddle" class="lobe-row"></div>
+          <div id="lobeLeftLower" class="lobe-row"></div>
+        </div>
+        <div class="lobe-col">
+          <h4>Right Lung</h4>
+          <div id="lobeRightUpper" class="lobe-row"></div>
+          <div id="lobeRightMiddle" class="lobe-row"></div>
+          <div id="lobeRightLower" class="lobe-row"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Clinical Recommendations -->
+    <div class="recs-card" id="recsCard" style="display:none;">
+      <div class="card-title">
+        <span class="icon">〜</span> Clinical Recommendations
+      </div>
+      <div class="recs-grid" id="recsGrid"></div>
+    </div>
+
+  </div><!-- /col-centre -->
+
+  <!-- ── RIGHT COL ── -->
+  <div class="col-right">
+
+    <div class="card">
+      <div class="card-title"><span class="icon">🔍</span> Detailed Findings</div>
+      <div id="idleFindingsMsg" style="color:var(--muted); font-size:.78rem; padding:20px 0; text-align:center;">
+        Awaiting scan…
+      </div>
+      <div id="findingsContent"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">🧠</span> Model Architecture</div>
+      <div style="display:flex; flex-direction:column; gap:0;">
+        <div class="finding-row">
+          <div class="finding-top">
+            <span style="font-size:.78rem; color:var(--subtext);">Base Model</span>
+            <span style="font-size:.78rem; font-weight:600;">VGG16</span>
+          </div>
+        </div>
+        <div class="finding-row">
+          <div class="finding-top">
+            <span style="font-size:.78rem; color:var(--subtext);">Pre-trained</span>
+            <span style="font-size:.78rem; font-weight:600;">ImageNet</span>
+          </div>
+        </div>
+        <div class="finding-row">
+          <div class="finding-top">
+            <span style="font-size:.78rem; color:var(--subtext);">Bottleneck</span>
+            <span style="font-size:.78rem; font-weight:600;">GAP Layer</span>
+          </div>
+        </div>
+        <div class="finding-row">
+          <div class="finding-top">
+            <span style="font-size:.78rem; color:var(--subtext);">Normalisation</span>
+            <span style="font-size:.78rem; font-weight:600;">BatchNorm ×2</span>
+          </div>
+        </div>
+        <div class="finding-row">
+          <div class="finding-top">
+            <span style="font-size:.78rem; color:var(--subtext);">Fine-tuning</span>
+            <span style="font-size:.78rem; font-weight:600;">Block5 unfrozen</span>
+          </div>
+        </div>
+        <div class="finding-row">
+          <div class="finding-top">
+            <span style="font-size:.78rem; color:var(--subtext);">Output</span>
+            <span style="font-size:.78rem; font-weight:600;">Sigmoid (binary)</span>
+          </div>
+        </div>
+        <div class="finding-row">
+          <div class="finding-top">
+            <span style="font-size:.78rem; color:var(--subtext);">Total Params</span>
+            <span style="font-size:.78rem; font-weight:600;" id="paramCount">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /col-right -->
+
+</div><!-- /layout -->
+
+<script>
+// ── DOM refs ──────────────────────────────────
+const dropZone    = document.getElementById('dropZone');
+const fileInput   = document.getElementById('fileInput');
+const analyzeBtn  = document.getElementById('analyzeBtn');
+const errorBox    = document.getElementById('errorBox');
+const loader      = document.getElementById('loader');
+const uploadPreview = document.getElementById('uploadPreview');
+
+let selectedFile = null;
+
+// ── Upload handling ───────────────────────────
+dropZone.addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) selectFile(e.target.files[0]);
+});
+
+dropZone.addEventListener('dragover', e => {
+  e.preventDefault(); dropZone.classList.add('drag');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag');
+  if (e.dataTransfer.files[0]) selectFile(e.dataTransfer.files[0]);
+});
+
+function selectFile(file) {
+  selectedFile = file;
+  analyzeBtn.disabled = false;
+  errorBox.style.display = 'none';
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    uploadPreview.src = e.target.result;
+    uploadPreview.style.display = 'block';
+    dropZone.style.display = 'none';
+    // Show in xray panel too
+    document.getElementById('xrayWrap').innerHTML =
+      `<img class="xray-img" src="${e.target.result}" alt="X-Ray"/>`;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ── Reset ─────────────────────────────────────
+document.getElementById('resetBtn').addEventListener('click', reset);
+
+function reset() {
+  selectedFile = null;
+  analyzeBtn.disabled = true;
+  uploadPreview.style.display = 'none';
+  dropZone.style.display = 'block';
+  fileInput.value = '';
+  errorBox.style.display = 'none';
+
+  // Hero
+  const hero = document.getElementById('resultHero');
+  hero.className = 'result-hero idle';
+  document.getElementById('heroContent').style.display = 'none';
+  document.getElementById('idleMsg').style.display = '';
+
+  // Xray
+  document.getElementById('xrayWrap').innerHTML = '<div class="xray-placeholder">No scan loaded</div>';
+
+  // Panels
+  hide('lobeCard'); hide('recsCard');
+  document.getElementById('findingsContent').innerHTML = '';
+  document.getElementById('idleFindingsMsg').style.display = '';
+}
+
+function hide(id) { document.getElementById(id).style.display = 'none'; }
+function show(id, disp='block') { document.getElementById(id).style.display = disp; }
+
+// ── Analyse ───────────────────────────────────
+analyzeBtn.addEventListener('click', async () => {
+  if (!selectedFile) return;
+
+  show('loader'); analyzeBtn.disabled = true;
+  errorBox.style.display = 'none';
+
+  const fd = new FormData();
+  fd.append('file', selectedFile);
+
+  // Append patient info
+  fd.append('name',   document.getElementById('ptName').value);
+  fd.append('age',    document.getElementById('ptAge').value);
+  fd.append('gender', document.getElementById('ptGender').value);
+
+  try {
+    const res  = await fetch('/predict', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    renderResult(data);
+  } catch(err) {
+    errorBox.textContent   = '⚠ ' + err.message;
+    errorBox.style.display = 'block';
+  } finally {
+    hide('loader');
+    analyzeBtn.disabled = false;
+  }
+});
+
+// ── Render result ─────────────────────────────
+function renderResult(d) {
+  const isPneumonia = d.label === 'PNEUMONIA';
+
+  // Hero card
+  const hero = document.getElementById('resultHero');
+  hero.className = 'result-hero ' + (isPneumonia ? 'pneumonia' : 'normal');
+  document.getElementById('idleMsg').style.display = 'none';
+  show('heroContent');
+
+  document.getElementById('heroIcon').textContent  = isPneumonia ? '⚠️' : '✅';
+  document.getElementById('heroLabel').textContent = isPneumonia ? 'Bacterial Pneumonia Detected' : 'No Pneumonia Detected';
+  document.getElementById('heroConf').innerHTML    = d.confidence + '<sup>%</sup>';
+  document.getElementById('heroSev').textContent   = d.severity;
+
+  // X-Ray panel update with server preview
+  document.getElementById('xrayWrap').innerHTML =
+    `<img class="xray-img" src="data:image/png;base64,${d.preview}" alt="X-Ray"/>`;
+
+  // Findings
+  document.getElementById('idleFindingsMsg').style.display = 'none';
+  const fc = document.getElementById('findingsContent');
+  fc.innerHTML = '';
+  d.findings.forEach(f => {
+    const high = f.pct >= 40 && f.positive;
+    fc.innerHTML += `
+      <div class="finding-row">
+        <div class="finding-top">
+          <span class="finding-name">
+            <span class="finding-icon">${high ? '✓' : '✗'}</span>
+            ${f.name}
+          </span>
+          <span class="finding-pct ${high ? 'high' : 'low'}">${f.pct}%</span>
+        </div>
+        <div class="finding-bar-bg">
+          <div class="finding-bar-fill ${high ? 'high' : 'low'}" style="width:0%"
+               data-w="${f.pct}%"></div>
+        </div>
+      </div>`;
+  });
+
+  // Lobe section
+  show('lobeCard');
+  renderLobe('lobeLeftUpper',  d.lobes.left.upper,  'Upper Lobe');
+  renderLobe('lobeLeftMiddle', d.lobes.left.middle, 'Middle Lobe');
+  renderLobe('lobeLeftLower',  d.lobes.left.lower,  'Lower Lobe');
+  renderLobe('lobeRightUpper',  d.lobes.right.upper,  'Upper Lobe');
+  renderLobe('lobeRightMiddle', d.lobes.right.middle, 'Middle Lobe');
+  renderLobe('lobeRightLower',  d.lobes.right.lower,  'Lower Lobe');
+
+  // Recs
+  show('recsCard');
+  const rg = document.getElementById('recsGrid');
+  rg.innerHTML = '';
+  d.recs.forEach((r, i) => {
+    rg.innerHTML += `
+      <div class="rec-chip">
+        <div class="rec-num">${i+1}</div>
+        <div class="rec-text">${r}</div>
+      </div>`;
+  });
+
+  // Animate bars after a tick
+  requestAnimationFrame(() => {
+    document.querySelectorAll('[data-w]').forEach(el => {
+      el.style.width = el.dataset.w;
+    });
+  });
+}
+
+function renderLobe(id, pct, name) {
+  const danger = pct >= 40;
+  document.getElementById(id).innerHTML = `
+    <div class="lobe-top">
+      <span class="lobe-name">${name}</span>
+      <span class="lobe-pct ${danger ? 'danger' : 'safe'}">${pct}%</span>
+    </div>
+    <div class="lobe-bar-bg">
+      <div class="lobe-bar-fill ${danger ? 'danger' : 'safe'}"
+           style="width:0%" data-w="${pct}%"></div>
+    </div>`;
+  requestAnimationFrame(() => {
+    const fill = document.querySelector(`#${id} .lobe-bar-fill`);
+    if (fill) fill.style.width = fill.dataset.w;
+  });
+}
+
+// Load model params
+fetch('/model-info').then(r => r.json()).then(d => {
+  if (!d.error)
+    document.getElementById('paramCount').textContent = Number(d.params).toLocaleString();
+});
+</script>
+</body>
+</html>
